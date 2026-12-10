@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eaf2ee">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Study Timer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>DevOps December</title>
+<style>
+:root{
+  --bg:#eaf2ee; --surface:#fafdfb; --ink:#24352f; --muted:#5f756b; --line:#cddcd4;
+  --pass:#4a7c68; --pass-ink:#ffffff; --fail:#b8695d; --queue:#93a89e;
+  --accent:#5b9fd0; --blue:#a9d3ef; --blue-ink:#15354a; --blue-soft:#d9ecf8;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#101a17; --surface:#17251f; --ink:#e3efe9; --muted:#9bb3a8; --line:#2b3f36;
+         --pass:#7fc2a6; --pass-ink:#0c2119; --fail:#e39384; --queue:#6f877b;
+         --accent:#8cc4ea; --blue:#3d6f93; --blue-ink:#eaf5fc; --blue-soft:#1d3342; }
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;font-family:var(--sans);color:var(--ink);background:var(--bg);line-height:1.45;
+  padding:max(16px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom));}
+main{max-width:560px;margin:0 auto;display:grid;gap:16px}
+h2{font-size:1rem;margin:0 0 8px}
+.sub{color:var(--muted);margin:2px 0 0;font-size:.9rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* editable title */
+.title{width:100%;font-size:1.6rem;font-weight:700;letter-spacing:-.01em;background:transparent;border:0;
+  border-bottom:2px dashed var(--line);padding:2px 0 4px;border-radius:0;color:var(--ink)}
+.title:focus{border-bottom-color:var(--accent);outline:none}
+.hint{font-size:.78rem;color:var(--muted);margin:4px 0 0}
+
+/* progress */
+.counter{display:flex;align-items:baseline;gap:10px}
+.counter .n{font-family:var(--mono);font-size:3.4rem;font-weight:700;line-height:1;color:var(--pass)}
+.counter .of{color:var(--muted)}
+.bar{height:10px;border-radius:5px;background:var(--blue-soft);overflow:hidden;margin:12px 0 10px;display:flex;gap:1px}
+.bar i{flex:1;background:transparent}
+.bar i.d{background:var(--pass)} .bar i.m{background:var(--fail)}
+.stats{display:flex;gap:18px;flex-wrap:wrap;font-size:.9rem;color:var(--muted)}
+.stats b{color:var(--ink);font-family:var(--mono)}
+.callout{margin-top:10px;font-size:.92rem;padding:8px 10px;border-left:4px solid var(--fail);background:color-mix(in srgb,var(--fail) 12%,transparent);border-radius:0 6px 6px 0}
+.callout.ok{border-color:var(--pass);background:color-mix(in srgb,var(--pass) 12%,transparent)}
+
+/* calendar */
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.dow{text-align:center;font-size:.75rem;color:var(--muted)}
+.cell{aspect-ratio:1;border-radius:10px;border:1.5px solid var(--line);background:transparent;
+  font-family:var(--mono);font-weight:600;font-size:.95rem;display:grid;place-items:center}
+.cell.future{color:var(--queue);border-style:dashed}
+.cell.missed{border-color:var(--fail);color:var(--fail)}
+.cell.done{background:var(--pass);border-color:var(--pass);color:var(--pass-ink)}
+.cell.today{box-shadow:0 0 0 3px var(--blue)}
+.cell.sel{outline:3px solid var(--ink);outline-offset:1px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:10px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1.5px solid var(--line)}
+.legend .l-d::before{background:var(--pass);border-color:var(--pass)}
+.legend .l-m::before{border-color:var(--fail)}
+.legend .l-f::before{border-style:dashed;border-color:var(--queue)}
+
+/* day panel */
+.dayhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+.badge{font-size:.8rem;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.badge.done{background:var(--pass);color:var(--pass-ink);border-color:var(--pass)}
+.badge.missed{color:var(--fail);border-color:var(--fail)}
+label{display:block;font-size:.8rem;color:var(--muted);margin:10px 0 4px}
+label.chk{display:flex;gap:8px;align-items:flex-start;font-size:.85rem;margin-top:12px;cursor:pointer}
+label.chk input{margin-top:3px;width:18px;height:18px;accent-color:var(--pass)}
+input[type=text],input[type=number],textarea{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+textarea{min-height:76px;resize:vertical}
+.timer{font-family:var(--mono);font-size:2.6rem;font-weight:700;text-align:center;margin:14px 0 4px;letter-spacing:.02em}
+.tbar{height:8px;background:var(--blue-soft);border-radius:4px;overflow:hidden}
+.tbar i{display:block;height:100%;width:0;background:var(--accent)}
+.tnote{text-align:center;font-size:.85rem;color:var(--muted);margin:6px 0 0;min-height:1.2em}
+.row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{flex:1;min-width:110px;padding:12px;border-radius:12px;border:1.5px solid var(--pass);background:transparent;color:var(--ink);font-weight:600}
+.btn.primary{background:var(--pass);color:var(--pass-ink)}
+.btn.blue{background:var(--blue);border-color:var(--blue);color:var(--blue-ink)}
+.btn.warn{border-color:var(--fail);color:var(--fail)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+
+details{border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+summary{padding:14px 16px;font-weight:600;cursor:pointer}
+details > div{padding:0 16px 16px}
+.plan{display:grid;grid-template-columns:2.2rem 1fr;gap:6px 8px;align-items:center}
+.plan span{font-family:var(--mono);color:var(--muted);font-size:.85rem;text-align:right}
+.plan input{padding:8px}
+.warnbanner{display:none;background:var(--fail);color:#fff;padding:10px 12px;border-radius:10px;font-size:.9rem}
+@media (prefers-reduced-motion:no-preference){ .bar i,.tbar i{transition:width .3s,background .3s} }
+</style>
+</head>
+<body>
+<main>
+  <div class="warnbanner" id="warn">This browser is blocking storage, so progress will not be saved. Open the app in Chrome or Safari instead of a chat or preview app.</div>
+
+  <header>
+    <input class="title" id="appTitle" type="text" maxlength="40" aria-label="App title" autocomplete="off" spellcheck="false">
+    <p class="hint">Tap the title to rename it.</p>
+    <p class="sub" id="subtitle"></p>
+  </header>
+
+  <section class="card" aria-live="polite">
+    <div class="counter"><span class="n" id="doneN">0</span><span class="of" id="doneOf">days completed</span></div>
+    <div class="bar" id="bar" aria-hidden="true"></div>
+    <div class="stats">
+      <span>Streak <b id="streak">0</b></span>
+      <span>Studied <b id="hours">0h 00m</b></span>
+      <span>Left <b id="left">31</b></span>
+    </div>
+    <div class="callout" id="callout" hidden></div>
+  </section>
+
+  <section class="card">
+    <h2 id="monthTitle">December</h2>
+    <div class="grid" id="dow"></div>
+    <div class="grid" id="grid" style="margin-top:6px"></div>
+    <div class="legend"><span class="l-d">Completed</span><span class="l-m">Missed</span><span class="l-f">Upcoming</span></div>
+  </section>
+
+  <section class="card" id="panel">
+    <div class="dayhead">
+      <h2 id="dayTitle" style="margin:0"></h2>
+      <span class="badge" id="dayBadge"></span>
+    </div>
+
+    <label for="task">Task for this day (tap to edit)</label>
+    <input type="text" id="task" maxlength="140">
+
+    <label for="notes">Notes</label>
+    <textarea id="notes" placeholder="Commands you learned, errors you hit, links to revisit"></textarea>
+
+    <label for="target">Target minutes</label>
+    <input type="number" id="target" min="5" max="600" step="5" inputmode="numeric">
+
+    <label class="chk"><input type="checkbox" id="auto"><span>Mark the day complete automatically when the timer reaches the target</span></label>
+
+    <div class="timer" id="clock">00:00:00</div>
+    <div class="tbar"><i id="tfill"></i></div>
+    <p class="tnote" id="tnote"></p>
+
+    <div class="row">
+      <button class="btn primary" id="startBtn">Start timer</button>
+      <button class="btn" id="resetBtn">Reset time</button>
+    </div>
+    <div class="row">
+      <button class="btn blue" id="doneBtn">Mark complete</button>
+    </div>
+  </section>
+
+  <details>
+    <summary>Edit the whole month's plan</summary>
+    <div><div class="plan" id="plan"></div></div>
+  </details>
+
+  <details>
+    <summary>Backup and restore</summary>
+    <div>
+      <p class="sub" style="margin-bottom:10px">Your progress lives only on this device, in this browser or installed app. Clearing site data or uninstalling erases it, so export a backup every few days. A backup file can also move your progress to another device.</p>
+      <div class="row" style="margin-top:0">
+        <button class="btn" id="exportBtn">Export backup</button>
+        <button class="btn" id="importBtn">Import backup</button>
+        <button class="btn warn" id="wipeBtn">Start over</button>
+      </div>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </div>
+  </details>
+</main>
+
+<script>
+(function(){
+"use strict";
+var KEY="devops-december-v1", DEFAULT_TITLE="DevOps December";
+var TASKS=[
+"Linux basics: navigation, files, permissions",
+"Linux: processes, users, systemd",
+"Bash scripting: variables, loops, a small script",
+"Networking: IP, DNS, ports, HTTP",
+"Git: commits, branches, merging",
+"GitHub: remotes, pull requests, a clean workflow",
+"Week 1 review and self-quiz",
+"Docker: images vs containers",
+"Docker: write a Dockerfile and build your first image",
+"Docker: volumes and networks",
+"Docker Compose: run a multi-container app",
+"CI/CD concepts and GitHub Actions intro",
+"GitHub Actions: build and test pipeline",
+"Week 2 review and mini project",
+"AWS: IAM and EC2 basics",
+"AWS: S3, EBS and VPC basics",
+"AWS Cloud Practitioner: shared responsibility and pricing",
+"Terraform: concepts and first config",
+"Terraform: variables, state, launch an EC2",
+"Terraform: modules and remote state",
+"Week 3 review",
+"Kubernetes: pods, nodes, the big picture",
+"Kubernetes: deployments and services",
+"Kubernetes: run locally with kind or minikube",
+"Monitoring basics: logs and metrics",
+"Prometheus and Grafana intro",
+"Mini project: CI/CD pipeline that builds a container",
+"Mini project: provision infrastructure with Terraform",
+"Mini project: write the README and clean up",
+"Revisit weak topics",
+"Month review and plan for January"
+];
+var DAYS=TASKS.length, storageOK=true, state, sel;
+
+function blankDay(i){return {task:TASKS[i-1],notes:"",target:60,done:false,secs:0};}
+function fresh(){
+  var d={}; for(var i=1;i<=DAYS;i++) d[i]=blankDay(i);
+  return {title:DEFAULT_TITLE,auto:true,year:new Date().getFullYear(),days:d,timer:{day:null,running:false,startedAt:0}};
+}
+function valid(s){return s&&typeof s==="object"&&s.days&&typeof s.year==="number"&&s.timer;}
+function normalise(s){
+  for(var i=1;i<=DAYS;i++){ if(!s.days[i]) s.days[i]=blankDay(i); }
+  if(typeof s.title!=="string"||!s.title.trim()) s.title=DEFAULT_TITLE;
+  if(typeof s.auto!=="boolean") s.auto=true;
+  return s;
+}
+function load(){
+  try{var s=JSON.parse(localStorage.getItem(KEY)); if(valid(s)) return normalise(s);}
+  catch(e){ if(e&&e.name==="SecurityError") storageOK=false; }
+  return fresh();
+}
+function save(){
+  try{ localStorage.setItem(KEY,JSON.stringify(state)); }
+  catch(e){ storageOK=false; document.getElementById("warn").style.display="block"; }
+}
+function $(id){return document.getElementById(id);}
+
+function todayNum(){
+  var n=new Date(), y=state.year;
+  if(n.getFullYear()===y&&n.getMonth()===11) return n.getDate();
+  if(n.getFullYear()<y||(n.getFullYear()===y&&n.getMonth()<11)) return 0;
+  return DAYS+1;
+}
+function elapsed(day){
+  var t=state.timer, s=state.days[day].secs;
+  if(t.running&&t.day===day) s+=(Date.now()-t.startedAt)/1000;
+  return Math.floor(s);
+}
+function pauseTimer(){
+  var t=state.timer;
+  if(t.running){ state.days[t.day].secs+=(Date.now()-t.startedAt)/1000; t.running=false; t.startedAt=0; }
+}
+function fmt(s){
+  var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
+  return (h<10?"0":"")+h+":"+(m<10?"0":"")+m+":"+(x<10?"0":"")+x;
+}
+function pad(n){return n<10?"0"+n:""+n;}
+function dateLabel(day){
+  return new Date(state.year,11,day).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
+}
+
+function stats(){
+  var t=todayNum(), done=0, missed=0, secs=0, i;
+  for(i=1;i<=DAYS;i++){
+    var d=state.days[i];
+    if(d.done) done++; else if(i<t) missed++;
+    secs+=elapsed(i);
+  }
+  var start=Math.min(t,DAYS); if(t>=1&&t<=DAYS&&!state.days[t].done) start=t-1;
+  var streak=0; if(t>=1){ for(i=start;i>=1&&state.days[i].done;i--) streak++; }
+  return {done:done,missed:missed,secs:secs,streak:streak,t:t};
+}
+
+function renderTop(){
+  var s=stats();
+  $("doneN").textContent=s.done;
+  $("doneOf").textContent=(s.done===1?"day":"days")+" completed of "+DAYS;
+  $("streak").textContent=s.streak;
+  var h=Math.floor(s.secs/3600), m=Math.floor(s.secs%3600/60);
+  $("hours").textContent=h+"h "+pad(m)+"m";
+  $("left").textContent=DAYS-s.done;
+  var html="";
+  for(var i=1;i<=DAYS;i++){
+    var d=state.days[i]; html+='<i class="'+(d.done?"d":(i<s.t?"m":""))+'"></i>';
+  }
+  $("bar").innerHTML=html;
+  var c=$("callout");
+  if(s.t===0){ c.hidden=false; c.className="callout ok"; c.textContent="December has not started yet. Edit the plan so Day 1 is ready."; }
+  else if(s.missed>0){ c.hidden=false; c.className="callout"; c.textContent=s.missed+(s.missed===1?" past day is":" past days are")+" still not done. Open them in the calendar and finish them, or the streak stays broken."; }
+  else if(s.done===DAYS){ c.hidden=false; c.className="callout ok"; c.textContent="All "+DAYS+" days completed. That is a full month of work."; }
+  else if(s.done>0){ c.hidden=false; c.className="callout ok"; c.textContent="No missed days so far. Keep the streak going."; }
+  else c.hidden=true;
+  $("subtitle").textContent="December "+state.year+(s.t>=1&&s.t<=DAYS?"  |  Today is day "+s.t:"");
+}
+
+function renderGrid(){
+  var g=$("grid"); g.innerHTML="";
+  var t=todayNum(), off=new Date(state.year,11,1).getDay();
+  for(var b=0;b<off;b++) g.appendChild(document.createElement("span"));
+  for(var i=1;i<=DAYS;i++){
+    (function(day){
+      var d=state.days[day], btn=document.createElement("button");
+      btn.className="cell"+(d.done?" done":(day<t?" missed":(day>t?" future":"")))+(day===t?" today":"")+(day===sel?" sel":"");
+      btn.textContent=day; btn.type="button";
+      btn.setAttribute("aria-label","Day "+day+", "+(d.done?"completed":(day<t?"missed":(day===t?"today":"upcoming"))));
+      btn.onclick=function(){ sel=day; renderAll(); $("panel").scrollIntoView({behavior:"smooth",block:"nearest"}); };
+      g.appendChild(btn);
+    })(i);
+  }
+}
+
+function renderPanel(){
+  var t=todayNum(), d=state.days[sel], future=sel>t;
+  $("dayTitle").textContent="Day "+sel+": "+dateLabel(sel);
+  var b=$("dayBadge");
+  b.className="badge"+(d.done?" done":(sel<t?" missed":""));
+  b.textContent=d.done?"Completed":(sel<t?"Missed":(sel===t?"Today":"Upcoming"));
+  if(document.activeElement!==$("task")) $("task").value=d.task;
+  if(document.activeElement!==$("notes")) $("notes").value=d.notes;
+  if(document.activeElement!==$("target")) $("target").value=d.target;
+  $("auto").checked=state.auto;
+  var running=state.timer.running&&state.timer.day===sel;
+  $("startBtn").textContent=running?"Pause timer":"Start timer";
+  $("startBtn").disabled=future;
+  $("resetBtn").disabled=future||running||d.secs===0;
+  $("doneBtn").disabled=future;
+  $("doneBtn").textContent=d.done?"Undo complete":"Mark complete";
+  tick();
+}
+
+var lastTop=0;
+function tick(){
+  if(sel==null) return;
+  var t=state.timer;
+  if(t.running&&state.auto){
+    var rd=state.days[t.day], rgoal=Math.max(1,rd.target)*60;
+    if(!rd.done&&elapsed(t.day)>=rgoal){
+      pauseTimer(); rd.secs=rgoal; rd.done=true; save(); renderAll(); return;
+    }
+  }
+  var d=state.days[sel], s=elapsed(sel), goal=Math.max(1,d.target)*60;
+  $("clock").textContent=fmt(s);
+  $("tfill").style.width=Math.min(100,s/goal*100)+"%";
+  var note="";
+  if(sel>todayNum()) note="This day unlocks when it arrives. You can still edit its task.";
+  else if(d.done) note="Completed with "+Math.round(s/60)+" min of study logged.";
+  else if(s>=goal) note="Target reached. Mark the day complete.";
+  else if(s>0) note=Math.ceil((goal-s)/60)+" min to your target.";
+  $("tnote").textContent=note;
+  if(t.running){ var n=Date.now(); if(n-lastTop>15000){ lastTop=n; renderTop(); } }
+}
+
+function renderPlan(){
+  var p=$("plan"); p.innerHTML="";
+  for(var i=1;i<=DAYS;i++){
+    (function(day){
+      var s=document.createElement("span"); s.textContent=day;
+      var inp=document.createElement("input"); inp.type="text"; inp.maxLength=140; inp.value=state.days[day].task;
+      inp.setAttribute("aria-label","Task for day "+day);
+      inp.oninput=function(){ state.days[day].task=inp.value; if(day===sel&&document.activeElement!==$("task")) $("task").value=inp.value; save(); };
+      p.appendChild(s); p.appendChild(inp);
+    })(i);
+  }
+}
+
+function renderAll(){ renderTop(); renderGrid(); renderPanel(); }
+
+/* events */
+$("appTitle").oninput=function(){ state.title=this.value; document.title=this.value.trim()||DEFAULT_TITLE; save(); };
+$("appTitle").onblur=function(){ if(!this.value.trim()){ this.value=DEFAULT_TITLE; state.title=DEFAULT_TITLE; document.title=DEFAULT_TITLE; save(); } };
+$("task").oninput=function(){ state.days[sel].task=this.value; save(); var pi=$("plan").querySelectorAll("input")[sel-1]; if(pi) pi.value=this.value; };
+$("notes").oninput=function(){ state.days[sel].notes=this.value; save(); };
+$("target").oninput=function(){ var v=parseInt(this.value,10); if(v>0){ state.days[sel].target=v; save(); tick(); } };
+$("auto").onchange=function(){ state.auto=this.checked; save(); tick(); };
+$("startBtn").onclick=function(){
+  var t=state.timer;
+  if(t.running&&t.day===sel){ pauseTimer(); }
+  else { pauseTimer(); t.day=sel; t.running=true; t.startedAt=Date.now(); }
+  save(); renderAll();
+};
+$("resetBtn").onclick=function(){
+  if(confirm("Reset the studied time for day "+sel+" to zero?")){ state.days[sel].secs=0; save(); renderAll(); }
+};
+$("doneBtn").onclick=function(){
+  var d=state.days[sel];
+  if(!d.done){ if(state.timer.running&&state.timer.day===sel) pauseTimer(); d.done=true; }
+  else d.done=false;
+  save(); renderAll();
+};
+$("exportBtn").onclick=function(){
+  pauseTimer(); save();
+  var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+  var a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="devops-december-backup.json"; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },500);
+  renderAll();
+};
+$("importBtn").onclick=function(){ $("importFile").click(); };
+$("importFile").onchange=function(){
+  var f=this.files[0]; if(!f) return; var r=new FileReader(), self=this;
+  r.onload=function(){
+    try{
+      var s=JSON.parse(r.result);
+      if(!valid(s)) throw new Error("bad");
+      if(!confirm("Replace your current progress with this backup?")) return;
+      state=normalise(s); save(); init(false);
+    }catch(e){ alert("That file is not a valid backup."); }
+    self.value="";
+  };
+  r.readAsText(f);
+};
+$("wipeBtn").onclick=function(){
+  if(confirm("Erase all progress and restore the default plan? Export a backup first if unsure.")){ state=fresh(); save(); init(false); }
+};
+
+function init(keepSel){
+  var t=todayNum();
+  if(!keepSel||sel==null) sel=Math.min(Math.max(t,1),DAYS);
+  $("appTitle").value=state.title; document.title=state.title;
+  $("dow").innerHTML="";
+  "SMTWTFS".split("").forEach(function(c){ var s=document.createElement("span"); s.className="dow"; s.textContent=c; $("dow").appendChild(s); });
+  $("monthTitle").textContent="December "+state.year;
+  renderPlan(); renderAll();
+}
+
+state=load();
+if(!storageOK) $("warn").style.display="block";
+init(false);
+setInterval(tick,1000);
+document.addEventListener("visibilitychange",function(){ if(!document.hidden) renderAll(); });
+
+if(navigator.storage&&navigator.storage.persist){ try{ navigator.storage.persist(); }catch(e){} }
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+}
+})();
+</script>
+</body>
+</html>
